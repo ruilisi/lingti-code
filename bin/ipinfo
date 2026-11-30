@@ -1,0 +1,38 @@
+#!/bin/zsh
+# 查出口 IP 的地理位置与运营商（ipinfo.io）。
+#
+#   ipinfo            本机真·直连出口（绕开环境变量里的代理，同 myip）
+#   ipinfo <ip>       查指定 IP
+#   ipinfo -e         经环境变量代理的出口
+#   ipinfo -p <port>  经本机代理端口的出口（默认 7891）
+#   ipinfo -j         原样输出 JSON（可与以上组合）
+set -uo pipefail
+
+args=(--noproxy '*')
+ip=""
+json=0
+while (( $# )); do
+  case "$1" in
+    -e|--env)   args=() ;;
+    -p|--proxy) args=(--noproxy '*' -x "http://127.0.0.1:${2:-7891}"); shift ;;
+    -j|--json)  json=1 ;;
+    -h|--help)  print -l "${(@)${(@)${(f)"$(<$0)"}[2,8]#\#}# }"; exit 0 ;;
+    -*)         print -u2 "未知参数: $1（-h 看用法）"; exit 2 ;;
+    *)          ip="$1" ;;
+  esac
+  shift
+done
+
+body=$(curl -fsS --max-time 10 "${args[@]}" "https://ipinfo.io/${ip:+$ip/}json") || { print -u2 "取不到 ipinfo.io"; exit 1 }
+
+if (( json )) || ! command -v jq >/dev/null; then
+  print -r -- "$body"
+  exit 0
+fi
+
+print -r -- "$body" | jq -r '
+  "IP        \(.ip)",
+  "位置      \([.city, .region, .country] | map(select(. != null)) | join(", "))",
+  "运营商    \(.org // "-")",
+  "坐标      \(.loc // "-")",
+  "时区      \(.timezone // "-")"'
