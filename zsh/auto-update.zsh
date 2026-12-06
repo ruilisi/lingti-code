@@ -32,6 +32,43 @@ _lingti_should_check() {
   return 0
 }
 
+# After a pull: a running tmux server keeps the config it loaded at start,
+# so a fixed tmux.conf (e.g. the 2026-10-21 status-bar fork storm, lingti-code
+# b1841bd) never reaches it until every session is killed. Reload it in place
+# when tmux.conf changed in the pull.
+_lingti_after_pull() {
+  local old_head="$1"
+  [[ -n "$old_head" ]] || return
+  if git -C "$_LINGTI_DIR" diff --quiet "$old_head" HEAD -- tmux/tmux.conf 2>/dev/null; then
+    return
+  fi
+  if command -v tmux >/dev/null 2>&1 && tmux info >/dev/null 2>&1 \
+    && [[ -f "$HOME/.tmux.conf" ]]; then
+    tmux source-file "$HOME/.tmux.conf" 2>/dev/null \
+      && print -P "%F{green}[lingti]%f tmux config changed — reloaded in the running tmux server."
+  fi
+}
+
+# Old installs got ~/.tmux.conf as a **copy** (lingti-vibe#123): pulls then
+# never reach it, so the 2026-10-21 fork-storm fix (b1841bd) stays out. Turn
+# the copy into the symlink current installs use — but only when it is
+# byte-identical to some version of tmux/tmux.conf in this repo's history,
+# i.e. nobody edited it by hand. Anything else is left alone. Cheap: a
+# symlink (the normal case) returns on the first test.
+_lingti_relink_tmux_conf() {
+  local target="$HOME/.tmux.conf" source="$_LINGTI_DIR/tmux/tmux.conf"
+  [[ -f "$target" && ! -L "$target" && -f "$source" ]] || return
+  local blob=$(git -C "$_LINGTI_DIR" hash-object "$target" 2>/dev/null)
+  [[ -n "$blob" ]] || return
+  git -C "$_LINGTI_DIR" log --format= --raw --no-abbrev -- tmux/tmux.conf 2>/dev/null \
+    | command grep -q " $blob " || return
+  mv "$target" "$target.backup" && ln -s "$source" "$target" || return
+  print -P "%F{green}[lingti]%f ~/.tmux.conf was an unedited copy — now linked to ~/.lingti (old file: ~/.tmux.conf.backup)."
+  command -v tmux >/dev/null 2>&1 && tmux info >/dev/null 2>&1 \
+    && tmux source-file "$target" 2>/dev/null
+}
+_lingti_relink_tmux_conf
+
 _lingti_fetch_in_background() {
   print -r -- "$(date +%s)" >! "$_LINGTI_CHECK_FILE"
 
@@ -104,6 +141,7 @@ _lingti_check_precmd() {
       printf "  Stash, pull, and pop? [y/N] "
       if read -q; then
         print ""
+        local before=$(git -C "$_LINGTI_DIR" rev-parse HEAD 2>/dev/null)
         if git -C "$_LINGTI_DIR" stash --quiet 2>/dev/null \
           && git -C "$_LINGTI_DIR" pull --rebase origin main --quiet 2>/dev/null; then
           if ! git -C "$_LINGTI_DIR" stash pop --quiet 2>/dev/null; then
@@ -111,6 +149,7 @@ _lingti_check_precmd() {
             return
           fi
           print -P "%F{green}[lingti]%f Updated successfully. Restart your shell to apply changes."
+          _lingti_after_pull "$before"
         else
           # Pull failed — restore stashed changes
           git -C "$_LINGTI_DIR" stash pop --quiet 2>/dev/null
@@ -126,8 +165,10 @@ _lingti_check_precmd() {
     printf "  Pull latest changes? [y/N] "
     if read -q; then
       print ""
+      local before=$(git -C "$_LINGTI_DIR" rev-parse HEAD 2>/dev/null)
       if git -C "$_LINGTI_DIR" pull --rebase origin main --quiet 2>/dev/null; then
         print -P "%F{green}[lingti]%f Updated successfully. Restart your shell to apply changes."
+        _lingti_after_pull "$before"
       else
         print -P "%F{red}[lingti]%f Update failed. Check ~/.lingti for issues."
       fi
