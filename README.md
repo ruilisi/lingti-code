@@ -88,6 +88,31 @@ cd ~/.lingti && git pull --rebase && rake update
 - `ghuse <alias>` — per-repo GitHub account switcher (sets `user.name/email` + rewrites remote URL to the right SSH host alias); `ghuse -g` for the global default
 - Conventional-commits enforcement via commitlint + Husky
 
+#### Everyday git cheat-sheet
+
+| Shortcut | Runs | Use it to |
+|---|---|---|
+| `gst` / `gss` | `git status` / `--short` | see what changed |
+| `gd` | `git diff` | read the unstaged diff |
+| `glog` | `git log --oneline --decorate --graph` | quick history |
+| `gaa` | `git add --all` | stage everything |
+| `gcmsg "msg"` | `git commit --message` | commit |
+| `gcan!` | `git commit --all --no-edit --amend` | fold changes into the last commit |
+| `gp` | `git push` | push |
+| `gpsup` | `git push --set-upstream origin <branch>` | first push of a new branch |
+| `gpf` | `git push --force-with-lease` | push after a rebase/amend |
+| `gpr` | `git pull --rebase` | catch up without a merge commit |
+| `gpra` | `git pull --rebase --autostash` | same, with uncommitted changes in the tree |
+| `gpra yuancode main` | `git pull --rebase --autostash yuancode main` | rebase onto another remote's branch |
+| `gp yuancode main` | `git push yuancode main` | push to another remote |
+| `gf` / `gfa` | `git fetch` / `--all --tags --prune` | fetch without merging |
+| `gco` / `gcb` | `git checkout` / `-b` | switch / create a branch |
+| `grbc` / `grba` | `git rebase --continue` / `--abort` | finish or bail out of a rebase |
+| `gsta` / `gstp` / `gstl` | `git stash push` / `pop` / `list` | park work temporarily |
+| `gpr-all [DIR]` | pull --rebase in every subdir repo | sync a whole workspace (_lingti_) |
+| `gp-all [DIR]` | push every subdir repo with unpushed commits | ship a whole workspace (_lingti_) |
+| `ghuse <alias>` | switch this repo's GitHub identity | push as another account (_lingti_) |
+
 ### Tools
 
 - **asdf** version manager with pinned `~/.tool-versions`
