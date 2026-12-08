@@ -121,6 +121,18 @@ When the user invokes `/ac`:
 
 ---
 
+### /acp - Sync to latest and push everything (also: "gcp gpr")
+
+When the user says `/acp`, `acp`, or `gcp gpr` / `gcp pgr` (their shorthand — NOT the shell aliases git cherry-pick / git pull --rebase):
+
+1. For **every repo touched in this session** (the current one plus sibling repos you edited, e.g. lingti-server), run `git status`.
+2. Stage the relevant changes by name (not `-A`; skip secrets, binaries, temp files like `application.yml` test edits), one commit per logical change, message in the repo's style — no "Co-Authored-By" lines.
+3. `git pull --rebase` onto the remote branch; resolve conflicts if trivial, otherwise stop and ask.
+4. `git push`. If the branch is a shared feature branch with other people's undeployed work, push only your commits to the intended branch (worktree from origin/<branch>) and say so.
+5. Report per repo: commit hashes, what came down in the rebase, and anything left uncommitted on purpose.
+
+---
+
 ### /todo - Task Queue Manager
 
 Manages a `TODO.md` file in the current project root as a sequential task queue.
