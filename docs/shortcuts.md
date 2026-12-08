@@ -110,6 +110,7 @@ the oh-my-zsh `git` plugin unless marked **_lingti_** (defined in
 | Name | What it does |
 |------|-------------|
 | `gpr-all [DIR]` | `git pull --rebase --autostash` in every immediate subdir repo |
+| `gp-all [DIR]` | push every immediate subdir repo that has unpushed commits (rebases first if behind) |
 | `gfr_key <key>` | fetch+rebase using a specific SSH key |
 | `gpc_key <key>` | push current branch using a specific SSH key |
 | `ghuse [alias]` | per-repo GitHub identity switch (user.email + remote host alias). `-g` → global. Outside a repo → shell env vars for cloning. |

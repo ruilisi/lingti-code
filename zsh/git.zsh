@@ -1,20 +1,15 @@
 alias git_log_commiter_author='git log --pretty=format:"%h %ce %ae"'
 
-# gpr-all [DIR] — git pull --rebase across every immediate subdirectory
-# that is a git repo. Default DIR is the current directory.
-#
-# Useful in a workspace like ~/Projects/ to sync everything at once.
-# Each repo is updated with --autostash so dirty trees don't block the
-# rebase. Failures don't abort the loop — a summary is printed at the end.
-gpr-all() {
-  local root="${1:-.}"
+# _git_each_repo LABEL STEP [DIR] — run STEP inside every immediate
+# subdirectory of DIR that is a git repo. STEP prints a one-line status
+# and returns non-zero on failure; failures don't abort the loop.
+_git_each_repo() {
+  local label="$1" step="$2" root="${3:-.}"
   local total=0 ok=0 fail=0 skipped=0
   local failures=()
-  local tmp_out
-  tmp_out=$(mktemp -t gpr-all.XXXXXX)
 
   for dir in "$root"/*/; do
-    if [[ ! -d "$dir/.git" ]]; then
+    if [[ ! -e "$dir/.git" ]]; then
       skipped=$((skipped + 1))
       continue
     fi
@@ -22,28 +17,64 @@ gpr-all() {
     local name="${dir%/}"; name="${name##*/}"
     printf "→ %-32s " "$name"
 
-    ( cd "$dir" && git pull --rebase --autostash ) > "$tmp_out" 2>&1
-    local rc=$?
-
-    if (( rc == 0 )); then
-      if grep -q "Already up to date" "$tmp_out"; then
-        echo "○ up to date"
-      else
-        echo "✅ updated"
-      fi
+    if ( cd "$dir" && "$step" ); then
       ok=$((ok + 1))
     else
-      echo "❌ failed"
       failures+=("$name")
       fail=$((fail + 1))
     fi
   done
-  rm -f "$tmp_out"
 
   echo ""
-  echo "── $ok/$total ok, $fail failed, $skipped non-git skipped ──"
+  echo "── $label: $ok/$total ok, $fail failed, $skipped non-git skipped ──"
   if (( fail > 0 )); then
     echo "Failed repos: ${failures[*]}"
     return 1
   fi
 }
+
+_gpr_one() {
+  local out
+  if ! out=$(git pull --rebase --autostash 2>&1); then
+    echo "❌ failed"; return 1
+  fi
+  [[ "$out" == *"Already up to date"* ]] && echo "○ up to date" || echo "✅ updated"
+}
+
+# Pulls first only when behind, so a stale clone doesn't get rejected.
+# Uncommitted changes are never committed — they're flagged, not pushed.
+_gp_one() {
+  local dirty=""
+  [[ -n "$(git status --porcelain 2>/dev/null)" ]] && dirty=" (dirty)"
+
+  if ! git symbolic-ref -q HEAD >/dev/null; then
+    echo "⚠ detached HEAD, skipped$dirty"; return 0
+  fi
+  if ! git rev-parse -q --verify '@{u}' >/dev/null 2>&1; then
+    echo "⚠ no upstream, skipped$dirty"; return 0
+  fi
+
+  git fetch -q 2>/dev/null || { echo "❌ fetch failed"; return 1; }
+  local behind ahead
+  read -r behind ahead <<< "$(git rev-list --left-right --count '@{u}...HEAD')"
+
+  if (( behind > 0 && ahead > 0 )); then
+    git pull --rebase --autostash -q >/dev/null 2>&1 || { echo "❌ rebase failed"; return 1; }
+    read -r behind ahead <<< "$(git rev-list --left-right --count '@{u}...HEAD')"
+  fi
+
+  if (( ahead == 0 )); then
+    echo "○ nothing to push$dirty"; return 0
+  fi
+  if git push -q >/dev/null 2>&1; then
+    echo "⬆ pushed $ahead$dirty"
+  else
+    echo "❌ push failed"; return 1
+  fi
+}
+
+# gpr-all [DIR] — git pull --rebase --autostash in every immediate subdir repo.
+gpr-all() { _git_each_repo "pull" _gpr_one "$@"; }
+
+# gp-all [DIR] — push every immediate subdir repo that has unpushed commits.
+gp-all() { _git_each_repo "push" _gp_one "$@"; }
