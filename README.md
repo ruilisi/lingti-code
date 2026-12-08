@@ -84,7 +84,7 @@ cd ~/.lingti && git pull --rebase && rake update
 
 ### Git
 
-- Hundreds of aliases (`gst`, `gaa`, `gcmsg`, `gpr`, `gpra`, plus lingti-only `gpr-all` / `gp-all` to pull / push every subdirectory repo). See [docs/ALIASES.md](docs/ALIASES.md) for the full list
+- Hundreds of aliases (`gst`, `gaa`, `gcmsg`, `gpr`, `gpra`, and `gp` / `gpr` / `gpra` also work from a plain folder like `~/Projects`, running in every repo one level down). See [docs/ALIASES.md](docs/ALIASES.md) for the full list
 - `ghuse <alias>` — per-repo GitHub account switcher (sets `user.name/email` + rewrites remote URL to the right SSH host alias); `ghuse -g` for the global default
 - Conventional-commits enforcement via commitlint + Husky
 
@@ -98,10 +98,10 @@ cd ~/.lingti && git pull --rebase && rake update
 | `gaa` | `git add --all` | stage everything |
 | `gcmsg "msg"` | `git commit --message` | commit |
 | `gcan!` | `git commit --all --no-edit --amend` | fold changes into the last commit |
-| `gp` | `git push` | push |
+| `gp` | `git push` | push; in a plain folder, push every repo one level down (_lingti_) |
 | `gpsup` | `git push --set-upstream origin <branch>` | first push of a new branch |
 | `gpf` | `git push --force-with-lease` | push after a rebase/amend |
-| `gpr` | `git pull --rebase` | catch up without a merge commit |
+| `gpr` | `git pull --rebase` | catch up without a merge commit; in a plain folder, every repo one level down (_lingti_) |
 | `gpra` | `git pull --rebase --autostash` | same, with uncommitted changes in the tree |
 | `gpra yuancode main` | `git pull --rebase --autostash yuancode main` | rebase onto another remote's branch |
 | `gp yuancode main` | `git push yuancode main` | push to another remote |
@@ -109,8 +109,6 @@ cd ~/.lingti && git pull --rebase && rake update
 | `gco` / `gcb` | `git checkout` / `-b` | switch / create a branch |
 | `grbc` / `grba` | `git rebase --continue` / `--abort` | finish or bail out of a rebase |
 | `gsta` / `gstp` / `gstl` | `git stash push` / `pop` / `list` | park work temporarily |
-| `gpr-all [DIR]` | pull --rebase in every subdir repo | sync a whole workspace (_lingti_) |
-| `gp-all [DIR]` | push every subdir repo with unpushed commits | ship a whole workspace (_lingti_) |
 | `ghuse <alias>` | switch this repo's GitHub identity | push as another account (_lingti_) |
 
 ### Tools

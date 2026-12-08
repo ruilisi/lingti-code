@@ -73,8 +73,24 @@ _gp_one() {
   fi
 }
 
-# gpr-all [DIR] — git pull --rebase --autostash in every immediate subdir repo.
-gpr-all() { _git_each_repo "pull" _gpr_one "$@"; }
+_in_git_repo() { git rev-parse --is-inside-work-tree >/dev/null 2>&1; }
 
-# gp-all [DIR] — push every immediate subdir repo that has unpushed commits.
-gp-all() { _git_each_repo "push" _gp_one "$@"; }
+# Inside a repo these behave like the oh-my-zsh aliases they replace.
+# In a plain folder they run once in every git repo one level down;
+# an optional DIR argument picks that folder.
+unalias gp gpr gpra 2>/dev/null
+
+function gp {
+  if _in_git_repo; then git push "$@"
+  else _git_each_repo "push" _gp_one "$@"; fi
+}
+
+function gpr {
+  if _in_git_repo; then git pull --rebase "$@"
+  else _git_each_repo "pull" _gpr_one "$@"; fi
+}
+
+function gpra {
+  if _in_git_repo; then git pull --rebase --autostash "$@"
+  else _git_each_repo "pull" _gpr_one "$@"; fi
+}

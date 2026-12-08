@@ -54,8 +54,8 @@ the oh-my-zsh `git` plugin unless marked **_lingti_** (defined in
 |---------|-----------|
 | `gf` / `gfa` | `git fetch` / `git fetch --all --tags --prune --jobs=10` |
 | `gl` | `git pull` |
-| `gpr` / `gpra` | `git pull --rebase` / with `--autostash` |
-| `gp` | `git push` |
+| `gpr` / `gpra` | `git pull --rebase` / with `--autostash` — in a plain folder, every repo one level down |
+| `gp` | `git push` — in a plain folder, every repo one level down |
 | `gpf` | `git push --force-with-lease --force-if-includes` (safer than `--force`) |
 | `gpf!` | `git push --force` (dangerous) |
 | `gpsup` | `git push --set-upstream origin $(git_current_branch)` |
@@ -109,8 +109,7 @@ the oh-my-zsh `git` plugin unless marked **_lingti_** (defined in
 
 | Name | What it does |
 |------|-------------|
-| `gpr-all [DIR]` | `git pull --rebase --autostash` in every immediate subdir repo |
-| `gp-all [DIR]` | push every immediate subdir repo that has unpushed commits (rebases first if behind) |
+| `gp` / `gpr` / `gpra` `[DIR]` | outside a repo: push / pull every repo one level down |
 | `gfr_key <key>` | fetch+rebase using a specific SSH key |
 | `gpc_key <key>` | push current branch using a specific SSH key |
 | `ghuse [alias]` | per-repo GitHub identity switch (user.email + remote host alias). `-g` → global. Outside a repo → shell env vars for cloning. |

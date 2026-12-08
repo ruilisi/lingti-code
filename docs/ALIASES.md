@@ -39,14 +39,12 @@ The ten aliases you'll reach for most often:
 | `gst` | `git status` | What has changed |
 | `gaa` | `git add --all` | Stage everything |
 | `gcmsg` | `git commit -m` | Commit with message |
-| `gp` | `git push` | Ship it |
-| `gpr` | `git pull --rebase` | Catch up without a merge commit |
+| `gp` | `git push` | Ship it — _lingti_: in a plain folder, pushes every repo one level down |
+| `gpr` | `git pull --rebase` | Catch up without a merge commit — _lingti_: in a plain folder, every repo one level down |
 | `gco <branch>` | `git checkout` | Switch branches |
 | `gcb <branch>` | `git checkout -b` | New branch and switch |
 | `gd` | `git diff` | What's different in the worktree |
 | `glog` | `git log --oneline --decorate --graph` | Quick history view |
-| `gpr-all` | run `git pull --rebase` in every immediate subdir repo | _lingti_ — sync a workspace |
-| `gp-all` | push every immediate subdir repo with unpushed commits | _lingti_ — ship a workspace |
 
 ---
 
@@ -275,8 +273,7 @@ Every row below is **_lingti_**, defined in `zsh/git.zsh`,
 
 | Name | What it does |
 |------|-------------|
-| `gpr-all [DIR]` | `git pull --rebase --autostash` in every immediate subdirectory git repo. Default DIR = current directory. Prints a summary of ok / failed / skipped |
-| `gp-all [DIR]` | `git push` in every immediate subdirectory git repo that is ahead of its upstream; rebases first if it is also behind. Repos without an upstream or on a detached HEAD are skipped; uncommitted changes are flagged `(dirty)`, never committed |
+| `gp` / `gpr` / `gpra` (overrides) | Inside a git repo: plain `git push` / `git pull --rebase` / `--autostash`, args passed through. In a non-git folder: run in every git repo **one level down** (optional `DIR` arg picks the folder), print a summary of ok / failed / skipped. Folder-mode `gp` only pushes repos ahead of their upstream, rebases first if also behind, skips repos with no upstream or a detached HEAD, flags uncommitted changes `(dirty)` and never commits them. Folder-mode pulls always use `--autostash` |
 | `gfr_key <key>` | `git pull --rebase` with a specific SSH key |
 | `gpc_key <key>` | `git push` current branch with a specific SSH key |
 | `ghuse [alias]` | Switch GitHub identity for the **current repo** (sets local `user.name/email`, rewrites every remote URL to the account's SSH host alias). No arg → show current + list accounts. `-g` → set global instead. Outside a repo → export `GIT_AUTHOR_*` / `GIT_SSH_COMMAND` for this shell |
