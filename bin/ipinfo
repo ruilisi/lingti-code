@@ -1,18 +1,19 @@
 #!/bin/zsh
 # 查出口 IP 的地理位置与运营商（ipinfo.io）。
 #
-#   ipinfo            本机真·直连出口（绕开环境变量里的代理，同 myip）
+#   ipinfo            经环境变量代理（http(s)_proxy / all_proxy）的出口
 #   ipinfo <ip>       查指定 IP
-#   ipinfo -e         经环境变量代理的出口
+#   ipinfo -d         本机真·直连出口（绕开环境变量里的代理，同 myip）
 #   ipinfo -p <port>  经本机代理端口的出口（默认 7891）
 #   ipinfo -j         原样输出 JSON（可与以上组合）
 set -uo pipefail
 
-args=(--noproxy '*')
+args=()
 ip=""
 json=0
 while (( $# )); do
   case "$1" in
+    -d|--direct) args=(--noproxy '*') ;;
     -e|--env)   args=() ;;
     -p|--proxy) args=(--noproxy '*' -x "http://127.0.0.1:${2:-7891}"); shift ;;
     -j|--json)  json=1 ;;
@@ -30,6 +31,12 @@ if (( json )) || ! command -v jq >/dev/null; then
   exit 0
 fi
 
+via="${https_proxy:-${HTTPS_PROXY:-${all_proxy:-${ALL_PROXY:-}}}}"
+case "${args[*]}" in
+  *-x*)       via="${args[-1]}" ;;
+  *noproxy*)  via="" ;;
+esac
+print -r -- "经由      ${via:-直连}"
 print -r -- "$body" | jq -r '
   "IP        \(.ip)",
   "位置      \([.city, .region, .country] | map(select(. != null)) | join(", "))",
