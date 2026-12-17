@@ -14,6 +14,14 @@ if [ -z "$LINGTI_INSTALL_REEXEC" ] && [ ! -t 0 ]; then
   exit $?
 fi
 
+# Homebrew is Apple Silicon only since 2026-09; a Rosetta shell reports x86_64
+# and both its installer and brew itself refuse to run there.
+if [ "$(uname)" = "Darwin" ] && [ "$(uname -m)" != "arm64" ] &&
+  [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ] && [ -z "$LINGTI_INSTALL_NATIVE" ]; then
+  echo "lingti-code: this shell runs under Rosetta, restarting the installer as arm64"
+  LINGTI_INSTALL_NATIVE=1 exec arch -arm64 /bin/bash "$0" "$@"
+fi
+
 REPO="https://github.com/ruilisi/lingti-code.git"
 INSTALL_DIR="$HOME/.lingti"
 
@@ -34,10 +42,12 @@ export NONINTERACTIVE=1
 # Colors
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
+YELLOW='\033[0;33m'
 BOLD='\033[1m'
 RESET='\033[0m'
 
 info() { echo -e "${BLUE}==>${RESET} ${BOLD}$1${RESET}"; }
+warn() { echo -e "${YELLOW}==>${RESET} ${BOLD}$1${RESET}"; }
 success() { echo -e "${GREEN}==>${RESET} ${BOLD}$1${RESET}"; }
 
 command_exists() { command -v "$1" &>/dev/null; }
@@ -61,15 +71,22 @@ install_homebrew() {
   fi
 }
 
+homebrew_usable() {
+  command_exists brew || [ "$(uname -m)" = "arm64" ]
+}
+
 install_pkg() {
   local pkg="$1" cmd="${2:-$1}"
   if ! command_exists "$cmd"; then
-    info "Installing $pkg..."
-    if [ "$(uname)" = "Darwin" ]; then
+    if [ "$(uname)" != "Darwin" ]; then
+      info "Installing $pkg..."
+      sudo apt install -y "$pkg"
+    elif homebrew_usable; then
+      info "Installing $pkg..."
       command_exists brew || install_homebrew
       brew install "$pkg"
     else
-      sudo apt install -y "$pkg"
+      SKIPPED_PKGS="$SKIPPED_PKGS $pkg"
     fi
   fi
 }
@@ -89,6 +106,17 @@ install_pkg fontconfig fc-cache
 for tool in zsh git tmux; do
   install_pkg "$tool"
 done
+
+if [ -n "$SKIPPED_PKGS" ]; then
+  warn "Intel Mac without Homebrew: Homebrew no longer installs on Intel, skipped:$SKIPPED_PKGS"
+  for tool in zsh git; do
+    if ! command_exists "$tool"; then
+      echo "$tool is required. Install it (git: xcode-select --install) and re-run."
+      exit 1
+    fi
+  done
+  warn "Continuing without them; MacPorts (https://www.macports.org) can provide them later."
+fi
 
 if ! command_exists rake; then
   info "Installing rake..."

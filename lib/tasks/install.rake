@@ -208,11 +208,17 @@ end
 
 def install_homebrew
   unless command_exists?('brew')
+    # Homebrew is Apple Silicon only since 2026-09; its installer aborts elsewhere.
+    unless `uname -m`.strip == 'arm64'
+      puts 'Homebrew does not install on Intel Macs any more — skipping Homebrew packages.'
+      puts
+      return
+    end
     puts '======================================================'
-    puts "Installing Homebrew, the OSX package manager...If it's"
-    puts 'already installed, this will do nothing.'
+    puts 'Installing Homebrew, the macOS package manager.'
     puts '======================================================'
-    run %{ruby -e "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install)"}
+    run %{/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"}
+    ENV['PATH'] = "/opt/homebrew/bin:/opt/homebrew/sbin:#{ENV['PATH']}"
   end
 
   puts
