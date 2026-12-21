@@ -221,6 +221,8 @@ def install_homebrew
     ENV['PATH'] = "/opt/homebrew/bin:/opt/homebrew/sbin:#{ENV['PATH']}"
   end
 
+  # Homebrew's installer needs to be able to prompt for sudo before this.
+  ENV['NONINTERACTIVE'] ||= '1'
   puts
   puts
   puts '======================================================'

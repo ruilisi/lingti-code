@@ -25,19 +25,11 @@ fi
 REPO="https://github.com/ruilisi/lingti-code.git"
 INSTALL_DIR="$HOME/.lingti"
 
-# Suppress every interactive Homebrew prompt in this install run and all
-# sub-processes rake spawns. `HOMEBREW_ASK=` is the main offender —
-# recent brew versions prompt "Do you want to proceed? [y/n]" for any
-# multi-formula install when it's set to a truthy value (default behavior
-# on fresh macOS Monterey+). `NO_ENV_HINTS`/`NO_INSTALL_CLEANUP`/
-# `NO_AUTO_UPDATE` cut noise and small decision prompts; `NONINTERACTIVE`
-# also makes the Homebrew installer (invoked via curl later) skip its
-# "press RETURN to continue" dialog.
+# Only force NONINTERACTIVE for packages. Homebrew itself may need a sudo prompt.
 export HOMEBREW_ASK=
 export HOMEBREW_NO_ENV_HINTS=1
 export HOMEBREW_NO_INSTALL_CLEANUP=1
 export HOMEBREW_NO_AUTO_UPDATE=1
-export NONINTERACTIVE=1
 
 # Colors
 GREEN='\033[0;32m'
@@ -53,7 +45,7 @@ success() { echo -e "${GREEN}==>${RESET} ${BOLD}$1${RESET}"; }
 command_exists() { command -v "$1" &>/dev/null; }
 
 install_homebrew() {
-  info "Installing Homebrew (will prompt for sudo password)..."
+  info "Installing Homebrew (may prompt for sudo password)..."
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
   # brew isn't on PATH yet — locate it and source shellenv for this shell.
@@ -84,7 +76,7 @@ install_pkg() {
     elif homebrew_usable; then
       info "Installing $pkg..."
       command_exists brew || install_homebrew
-      brew install "$pkg"
+      NONINTERACTIVE=1 brew install "$pkg"
     else
       SKIPPED_PKGS="$SKIPPED_PKGS $pkg"
     fi
