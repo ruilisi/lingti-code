@@ -12,6 +12,18 @@ Always use **bun** instead of yarn or npm for all JavaScript/TypeScript package 
 
 When creating git commits, do not include the "Co-Authored-By: Claude" line in commit messages.
 
+## "Sync code" (同步代码) — what it means
+
+When the user says **"sync code"**, **"同步代码"**, **"sync"** (about a repo), or anything similar, it means: **make the local repo and the remote identical, with nothing lost on either side.**
+
+1. Commit local work first: stage by name (no secrets or build output), one commit per logical change, in the repo's message style.
+2. `git pull --rebase` onto the current default branch on the remote (`origin/master` or `origin/main`, whichever the repo uses). If you're on a feature branch, rebase it onto the latest default branch.
+3. **Resolve conflicts yourself**: read both sides and keep both intents. Never throw away the other side with `--ours`/`--theirs`, `reset --hard` or `push --force`. Ask only when the two sides truly contradict each other in behavior.
+4. After resolving, rebuild or rerun the quick checks the repo has (build, typecheck, the touched tests), then `git push`. Only a feature branch that is yours alone and was just rebased may be pushed with `--force-with-lease`; never force-push master/main or a branch others push to.
+5. Report the result: the commits you pushed, what came down in the rebase, any conflicts and how you resolved them, and anything you left uncommitted on purpose.
+
+This applies to every repo touched in the session, not only the current directory.
+
 ## Build Artifacts
 
 Always place compiled binaries and build outputs in a `dist/` folder instead of the project root:
