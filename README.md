@@ -21,7 +21,7 @@ Open-sourced in January 2026 so anyone can bootstrap the same environment in a s
 Short URL (recommended):
 
 ```bash
-curl -fsSL lingti.com/code/install.sh | bash
+curl -fsSL https://lingti.com/code/install.sh | bash
 ```
 
 GitHub fallback (same script, direct source):
@@ -30,7 +30,15 @@ GitHub fallback (same script, direct source):
 curl -fsSL https://raw.githubusercontent.com/ruilisi/lingti-code/main/install.sh | bash
 ```
 
-The installer is **fully non-interactive** — no y/n prompts, no theme pickers, just a sensible default for everything (`ASK=true rake install` if you want prompts back).
+Run the same command again to finish an interrupted install. The installer fast-forwards a clean HTTPS checkout of the official main branch and reuses existing components. It backs up conflicting dotfiles before linking them. System packages and changing your login shell may require a password.
+
+On Ubuntu, you can also run `bash ~/.lingti/install.sh` from any directory after cloning. The installer checks for Ruby, Rake and Neovim. In a non-interactive SSH session without sudo access it can install these under `~/.local` using the host's apt indexes. This requires Git, zsh, tmux and fontconfig to be installed already. If Bash is the login shell and neither `~/.bash_profile` nor `~/.bash_login` exists, it creates a Bash profile that starts zsh for interactive SSH logins only.
+
+On Linux the installer respects existing proxy settings. Otherwise it tests local Lingti Vibe listeners against GitHub and uses a working one for the duration of the install. If GitHub is unreachable for the initial download, use the HTTP proxy port shown in Vibe (replace 8669 if needed).
+
+```bash
+curl -fsSL -x http://127.0.0.1:8669 https://raw.githubusercontent.com/ruilisi/lingti-code/main/install.sh | bash
+```
 
 Terminal-first ordering: Homebrew → iTerm2 → JetBrainsMono Nerd Font → Solarized Dark theme → config symlinks → oh-my-zsh → SpaceVim → everything else. You see a pretty terminal before the long tail of dev-tool downloads finishes.
 
@@ -40,7 +48,7 @@ Terminal-first ordering: Homebrew → iTerm2 → JetBrainsMono Nerd Font → Sol
 ```bash
 docker run -it ubuntu:latest
 apt update && apt install -y git curl zsh sudo
-curl -fsSL lingti.com/code/install.sh | bash
+curl -fsSL https://lingti.com/code/install.sh | bash
 ```
 </details>
 
@@ -49,7 +57,7 @@ curl -fsSL lingti.com/code/install.sh | bash
 
 ```bash
 git clone https://github.com/ruilisi/lingti-code.git ~/.lingti
-cd ~/.lingti && rake install
+bash ~/.lingti/install.sh
 ```
 </details>
 

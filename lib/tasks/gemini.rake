@@ -12,10 +12,7 @@ task :install_gemini do
     nvm_sh = File.expand_path('~/.nvm/nvm.sh')
 
     unless File.exist?(nvm_sh)
-      puts 'nvm (Node version manager) is not installed.'
-      print 'Install nvm and Node.js? [y/n] '
-      answer = STDIN.gets.to_s.chomp
-      unless answer == 'y'
+      unless ENV['ASK'] == 'true' && want_to_install?('nvm and Node.js for Gemini')
         puts 'Skipping Gemini CLI install (npm required).'
         next
       end

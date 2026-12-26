@@ -37,7 +37,7 @@ task :install_qshell do
   # Fetch latest release version from GitHub API using curl
   puts 'Fetching latest release info...'
   api_url = 'https://api.github.com/repos/qiniu/qshell/releases/latest'
-  response = `curl -fsSL -H "Accept: application/vnd.github.v3+json" "#{api_url}" 2>&1`
+  response = `curl -fsSL --retry 2 --connect-timeout 10 --max-time 30 -H "Accept: application/vnd.github.v3+json" "#{api_url}" 2>&1`
   abort "Failed to fetch release info: #{response}" unless $?.success?
 
   release = JSON.parse(response)
@@ -56,7 +56,7 @@ task :install_qshell do
   tmp_dir = Dir.mktmpdir
   tmp_file = File.join(tmp_dir, filename)
 
-  system(%(curl -fSL "#{download_url}" -o "#{tmp_file}"))
+  system(%(curl -fsSL --retry 2 --connect-timeout 10 --max-time 90 "#{download_url}" -o "#{tmp_file}"))
   abort 'Download failed' unless $?.success? && File.exist?(tmp_file)
 
   # Extract

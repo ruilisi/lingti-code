@@ -6,16 +6,21 @@ DEFAULT_USER="$USER"
 
 plugins=(
   git
-  macos
-  ssh-agent
   zsh-syntax-highlighting
   zsh-history-substring-search
 )
+
+[[ "$OSTYPE" == darwin* ]] && plugins+=(macos)
+[[ -d "$HOME/.ssh" ]] && plugins+=(ssh-agent)
 
 if [[ -f "$ZSH/oh-my-zsh.sh" ]]; then
   source "$ZSH/oh-my-zsh.sh"
 else
   echo "lingti: oh-my-zsh not installed at $ZSH — run \`cd ~/.lingti && rake install_ohmyzsh\` to fix."
+fi
+
+if (( ! $+commands[asdf] )) && [[ -s "$HOME/.asdf/asdf.sh" ]]; then
+  source "$HOME/.asdf/asdf.sh"
 fi
 
 # Load lingti configs

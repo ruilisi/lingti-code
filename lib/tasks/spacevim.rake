@@ -10,8 +10,12 @@ task :install_spacevim do
     end
   end
 
-  run 'git clone https://github.com/SpaceVim/SpaceVim ~/.SpaceVim' unless file_exists?('~/.SpaceVim')
-  run 'mkdir -p ~/.config && ln -nfs ~/.SpaceVim ~/.config/nvim'
+  clone_unless_installed('SpaceVim/SpaceVim', '~/.SpaceVim', 'init.vim')
+  target = File.expand_path('~/.config/nvim')
+  unless File.exist?(target) || File.symlink?(target) || ENV['DEBUG']
+    FileUtils.mkdir_p(File.dirname(target))
+    File.symlink(File.expand_path('~/.SpaceVim'), target)
+  end
 end
 
 task :update_spacevim do

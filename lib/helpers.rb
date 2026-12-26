@@ -108,37 +108,35 @@ module Lingti
     end
 
     def install_files(files, method = :symlink)
-      files.each do |f|
-        file = f.split('/').last
-        source = "#{ENV['PWD']}/#{f}"
-        target = "#{ENV['HOME']}/.#{file}"
+      files.each do |file|
+        source = File.expand_path(file)
+        target = File.join(Dir.home, ".#{File.basename(file)}")
+        next if File.symlink?(target) && File.identical?(source, target)
 
-        puts "======================#{file}=============================="
-        puts "Source: #{source}"
-        puts "Target: #{target}"
-
-        if File.exist?(target) && (!File.symlink?(target) || (File.symlink?(target) && File.readlink(target) != source))
-          puts "[Overwriting] #{target}...leaving original at #{target}.backup..."
-          run %( mv "$HOME/.#{file}" "$HOME/.#{file}.backup" )
+        if File.exist?(target) || File.symlink?(target)
+          backup = "#{target}.backup"
+          backup += '.bak' while File.exist?(backup) || File.symlink?(backup)
+          puts "Backing up #{target} to #{backup}"
+          File.rename(target, backup) unless ENV['DEBUG']
         end
 
-        if method == :symlink
-          run %( ln -nfs "#{source}" "#{target}" )
-        else
-          run %( cp -f "#{source}" "#{target}" )
-        end
+        puts "Installing #{target}"
+        next if ENV['DEBUG']
 
-        # Temporary solution until we find a way to allow customization
-        source_config_code = 'for config_file ($HOME/.lingti/zsh/*.zsh) source $config_file'
-        if file == 'zshrc'
-          File.open(target, 'a+') do |zshrc|
-            zshrc.puts(source_config_code) if zshrc.readlines.grep(/#{Regexp.escape(source_config_code)}/).empty?
-          end
-        end
-
-        puts '=========================================================='
-        puts
+        method == :symlink ? File.symlink(source, target) : FileUtils.cp(source, target)
       end
+    end
+
+    def clone_unless_installed(repo, path, entry)
+      dir = File.expand_path(path)
+      return if File.exist?(File.join(dir, entry)) || ENV['DEBUG']
+
+      if File.exist?(dir) || File.symlink?(dir)
+        abort "Incomplete installation in #{dir}. Move it aside and retry."
+      end
+
+      FileUtils.mkdir_p(File.dirname(dir))
+      sh 'git', 'clone', '--depth=1', "https://github.com/#{repo}.git", dir
     end
 
     # Install progress tracking

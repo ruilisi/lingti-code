@@ -28,15 +28,7 @@ NERD_FONT_FAMILY = 'JetBrainsMono Nerd Font'
 def run_step(name)
   case name
   when 'submodules'
-    unless ENV['SKIP_SUBMODULES']
-      run %( git submodule update --init --recursive )
-      run %(
-        cd $HOME/.lingti
-        git submodule update --recursive
-        git clean -df
-      )
-      puts
-    end
+    run 'git submodule update --init --recursive' unless ENV['SKIP_SUBMODULES']
   when 'homebrew'      then install_homebrew
   when 'iterm2'        then install_iterm2
   when 'rvm_binstubs'  then install_rvm_binstubs
@@ -46,7 +38,7 @@ def run_step(name)
   when 'asdf'          then Rake::Task['install_asdf'].execute
   when 'claude'        then Rake::Task['install_claude'].execute
   when 'gemini'        then Rake::Task['install_gemini'].execute
-  when 'qshell'        then Rake::Task['install_qshell'].execute
+  when 'qshell'        then Rake::Task['install_qshell'].execute unless File.executable?(File.expand_path('~/bin/qshell'))
   when 'fonts'         then install_fonts
   when 'term_theme'    then install_term_theme
   when 'iterm_font'    then install_iterm_font
@@ -133,10 +125,7 @@ task :link_files do
       File.unlink(path) if File.symlink?(path)
     end
   end
-  run %(
-    rm -rf ~/.tmux/plugins/tpm
-    git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
-  )
+  clone_unless_installed('tmux-plugins/tpm', '~/.tmux/plugins/tpm', 'tpm')
 end
 
 task :update do
@@ -168,7 +157,6 @@ task :submodules do
     run %(
       cd $HOME/.lingti
       git submodule update --recursive
-      git clean -df
     )
     puts
   end
@@ -284,20 +272,26 @@ def install_fonts_linux
   nerd_dir = File.expand_path("~/.fonts/#{NERD_FONT_FAMILY.gsub(' ', '')}")
   if File.directory?(nerd_dir) && !Dir.empty?(nerd_dir)
     puts "Nerd Font already present at #{nerd_dir} — skipping download."
+  elsif ENV['SSH_CONNECTION']
+    puts 'SSH renders fonts on the client. Using bundled Powerline fonts on the server.'
   elsif !command_exists?('curl') || !command_exists?('unzip')
     puts 'curl and/or unzip missing — install them to pull the Nerd Font (apt install curl unzip).'
   else
     puts "Downloading JetBrainsMono Nerd Font from Nerd Fonts releases."
-    run %(
+    downloaded = run %(
       set -e
       tmp=$(mktemp -d)
       trap 'rm -rf "$tmp"' EXIT
-      curl -fsSL -o "$tmp/font.zip" \\
+      curl -fsSL --connect-timeout 8 --max-time 60 -o "$tmp/font.zip" \\
         https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip
       mkdir -p "#{nerd_dir}"
       unzip -oq "$tmp/font.zip" -d "#{nerd_dir}"
     )
-    puts "Set your terminal font to '#{NERD_FONT_FAMILY} Mono' after install."
+    if downloaded
+      puts "Set your terminal font to '#{NERD_FONT_FAMILY} Mono' after install."
+    else
+      warn 'Nerd Font download failed. Using bundled Powerline fonts.'
+    end
   end
 
   run %( fc-cache -fv ~/.fonts > /dev/null )

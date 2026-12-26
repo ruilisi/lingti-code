@@ -8,29 +8,9 @@ def install_ohmyzsh
   puts
   puts 'Installing oh-my-zsh...'
 
-  # Probe the actual entry script, not just the directory — a half-failed
-  # install leaves ~/.oh-my-zsh/ around without oh-my-zsh.sh and would
-  # otherwise be silently skipped on re-run.
-  omz_dir = File.expand_path('~/.oh-my-zsh')
-  omz_entry = File.join(omz_dir, 'oh-my-zsh.sh')
-  unless File.exist?(omz_entry)
-    if File.exist?(omz_dir)
-      puts "Removing incomplete #{omz_dir} (missing oh-my-zsh.sh)"
-      run %( rm -rf "#{omz_dir}" )
-    end
-    # KEEP_ZSHRC=yes prevents the OMZ installer from overwriting ~/.zshrc,
-    # which is symlinked to zsh/zshrc by link_files (loads all zsh/*.zsh).
-    run %{ KEEP_ZSHRC=yes sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended }
-  end
-
-  zsh_custom = File.expand_path('~/.oh-my-zsh/custom/plugins')
-  {
-    'zsh-syntax-highlighting' => 'https://github.com/zsh-users/zsh-syntax-highlighting',
-    'zsh-history-substring-search' => 'https://github.com/zsh-users/zsh-history-substring-search'
-  }.each do |name, url|
-    unless File.exist?("#{zsh_custom}/#{name}")
-      run %{ git clone #{url} #{zsh_custom}/#{name} }
-    end
+  clone_unless_installed('ohmyzsh/ohmyzsh', '~/.oh-my-zsh', 'oh-my-zsh.sh')
+  %w[zsh-syntax-highlighting zsh-history-substring-search].each do |name|
+    clone_unless_installed("zsh-users/#{name}", "~/.oh-my-zsh/custom/plugins/#{name}", "#{name}.zsh")
   end
 
   %w[~/.zsh.before ~/.zsh.after ~/.zsh.prompts].each { |d| FileUtils.mkdir_p(File.expand_path(d)) }
@@ -65,6 +45,21 @@ def set_default_shell_to_zsh
     return
   end
 
+  if linux? && !ENV['DEBUG']
+    if File.readlines('/etc/shells', chomp: true).include?(zsh_path) &&
+       (Process.uid.zero? || system('sudo -n true 2>/dev/null'))
+      cmd = Process.uid.zero? ? [] : %w[sudo -n]
+      return if system(*cmd, 'chsh', '-s', zsh_path, `id -un`.strip)
+    end
+    unless STDIN.tty?
+      if ENV['SSH_CONNECTION'] && File.basename(current_login_shell.to_s) == 'bash'
+        install_ssh_zsh_login
+      end
+      puts "System login shell unchanged. Run chsh -s #{zsh_path} to change it."
+      return
+    end
+  end
+
   shells_file = '/etc/shells'
   unless File.read(shells_file).split("\n").map(&:strip).include?(zsh_path)
     puts "Adding #{zsh_path} to #{shells_file} (sudo required)"
@@ -72,6 +67,25 @@ def set_default_shell_to_zsh
   end
 
   puts "Setting login shell to #{zsh_path} (chsh may prompt for password)"
-  run %( chsh -s "#{zsh_path}" )
-  puts 'Done. Log out and back in (or open a new terminal tab) for it to take effect.'
+  warn "Login shell unchanged." unless run %( chsh -s "#{zsh_path}" )
+end
+
+# Passwordless SSH cannot answer chsh's PAM prompt. Preserve Bash's existing
+# login files and only switch interactive SSH sessions, never remote commands.
+def install_ssh_zsh_login
+  %w[.bash_profile .bash_login].each do |name|
+    path = File.join(Dir.home, name)
+    return if File.exist?(path) || File.symlink?(path)
+  end
+
+  File.open(File.join(Dir.home, '.bash_profile'), 'wx') do |file|
+    file.write <<~'BASH'
+      [ -r "$HOME/.profile" ] && . "$HOME/.profile"
+      if [[ $- == *i* && -n "$SSH_TTY" && -x /bin/zsh && -s "$HOME/.zshrc" ]]; then
+        export SHELL=/bin/zsh
+        exec /bin/zsh -l
+      fi
+    BASH
+  end
+  puts 'Interactive SSH logins will start zsh via ~/.bash_profile.'
 end

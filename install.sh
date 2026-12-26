@@ -6,11 +6,15 @@ set -e
 # rest of the script when they read input — causing the installer to exit
 # early after the first heavy `brew install`. Re-exec from a temp file so
 # stdin is detached from the script source.
-if [ -z "$LINGTI_INSTALL_REEXEC" ] && [ ! -t 0 ]; then
+if [ -z "${BASH_SOURCE[0]:-}" ] && [ ! -t 0 ]; then
   tmp=$(mktemp /tmp/lingti-install.XXXXXX)
   cat > "$tmp"
   trap "rm -f '$tmp'" EXIT
-  LINGTI_INSTALL_REEXEC=1 bash "$tmp" "$@" < /dev/tty
+  if (: < /dev/tty) 2>/dev/null; then
+    bash -e "$tmp" "$@" < /dev/tty
+  else
+    bash -e "$tmp" "$@" < /dev/null
+  fi
   exit $?
 fi
 
@@ -72,7 +76,11 @@ install_pkg() {
   if ! command_exists "$cmd"; then
     if [ "$(uname)" != "Darwin" ]; then
       info "Installing $pkg..."
-      sudo apt install -y "$pkg"
+      if [ "$(id -u)" = 0 ]; then
+        apt-get install -y "$pkg"
+      else
+        sudo apt-get install -y "$pkg"
+      fi
     elif homebrew_usable; then
       info "Installing $pkg..."
       command_exists brew || install_homebrew
@@ -83,15 +91,63 @@ install_pkg() {
   fi
 }
 
-# --- Main ---
+# Vibe allocates the next available port starting at 8669. Only try its own
+# loopback listeners and verify HTTPS before routing downloads through one.
+detect_vibe() {
+  [ -z "${http_proxy:-}${HTTP_PROXY:-}${https_proxy:-}${HTTPS_PROXY:-}${all_proxy:-}${ALL_PROXY:-}" ] || return 0
+  command_exists ss || return 0
+  local addr
+  for addr in $(ss -H -lntp 2>/dev/null | awk '/"lingti-vibe"/ && $4 ~ /^127[.]0[.]0[.]1:86(69|[789][0-9])$/ {print $4}' | sort -u); do
+    if curl -fsS --proxy "http://$addr" --noproxy "" --max-time 5 -o /dev/null \
+        "$REPO/info/refs?service=git-upload-pack" 2>/dev/null; then
+      info "Using Lingti Vibe at $addr for installation"
+      export http_proxy="http://$addr" https_proxy="http://$addr"
+      export HTTP_PROXY="$http_proxy" HTTPS_PROXY="$https_proxy"
+      export no_proxy="${no_proxy:-${NO_PROXY:-localhost,127.0.0.1,::1}}"
+      export NO_PROXY="$no_proxy"
+      break
+    fi
+  done
+}
 
-if [ -d "$INSTALL_DIR" ] && [ -f "$INSTALL_DIR/Rakefile" ]; then
-  echo "Lingti is already installed at $INSTALL_DIR"
-  exit 0
-elif [ -d "$INSTALL_DIR" ]; then
-  echo "Found empty or incomplete $INSTALL_DIR, removing and reinstalling..."
-  rm -rf "$INSTALL_DIR"
-fi
+checkout() {
+  if [ -f "$INSTALL_DIR/Rakefile" ] && [ -f "$INSTALL_DIR/zsh/zshrc" ]; then
+    info "Reusing $INSTALL_DIR"
+    cd "$INSTALL_DIR"
+    # Update only a clean, official main checkout. Leave development trees alone.
+    if [ -d .git ] && [ "$(git remote get-url origin)" = "$REPO" ] &&
+       [ "$(git symbolic-ref --short -q HEAD)" = main ] && git diff --quiet HEAD --; then
+      git pull --ff-only origin main
+    fi
+  else
+    info "Cloning lingti-code..."
+    # git clone refuses a nonempty destination. Never delete user files.
+    git clone --depth=1 "$REPO" "$INSTALL_DIR"
+    cd "$INSTALL_DIR"
+  fi
+}
+
+install_lingti() (
+  detect_vibe
+  export GIT_HTTP_LOW_SPEED_LIMIT="${GIT_HTTP_LOW_SPEED_LIMIT:-1}"
+  export GIT_HTTP_LOW_SPEED_TIME="${GIT_HTTP_LOW_SPEED_TIME:-30}"
+  checkout
+  if [ "$(uname)" = Linux ]; then
+    if [ ! -f lib/install-linux.sh ]; then
+      echo "Missing lib/install-linux.sh. Update $INSTALL_DIR and retry." >&2
+      exit 1
+    fi
+    bash lib/install-linux.sh
+    export PATH="$HOME/.local/bin:$PATH"
+  elif ! command_exists rake; then
+    info "Installing rake..."
+    gem install rake --no-document
+  fi
+  rake install
+  [ -s "$HOME/.zshrc" ] || { echo "Lingti: missing ~/.zshrc" >&2; exit 1; }
+)
+
+# --- Main ---
 
 info "Installing dependencies..."
 install_pkg fontconfig fc-cache
@@ -110,16 +166,8 @@ if [ -n "$SKIPPED_PKGS" ]; then
   warn "Continuing without them; MacPorts (https://www.macports.org) can provide them later."
 fi
 
-if ! command_exists rake; then
-  info "Installing rake..."
-  gem install rake --no-document
+install_lingti
+success "Installation complete!"
+if [ -t 0 ] && [ -t 1 ]; then
+  exec zsh -l
 fi
-
-info "Cloning lingti-code..."
-git clone --depth=1 "$REPO" "$INSTALL_DIR"
-cd "$INSTALL_DIR"
-
-rake install
-
-success "Installation complete! Restarting shell..."
-exec zsh
