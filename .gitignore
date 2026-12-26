@@ -35,3 +35,7 @@ stellar.db
 *.sqlite3
 __pycache__/
 *.bak
+
+# Local paste history and scratch files
+/_inbox/
+/tmp/

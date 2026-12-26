@@ -485,6 +485,30 @@ tmux_conf_uninstall_plugins_on_reload=true
 #set -g @continuum-restore 'on'
 
 
+# Codex only: type a backslash, then Enter to continue the draft.
+bind-key -n '\' if-shell -F '#{&&:#{==:#{pane_current_command},codex},#{==:#{pane_in_mode},0}}' {
+  send-keys -H 5c
+  switch-client -T codex-backslash
+} {
+  send-keys -H 5c
+}
+bind-key -T codex-backslash Enter if-shell -F '#{==:#{pane_current_command},codex}' {
+  send-keys BSpace C-j
+} {
+  send-keys Enter
+}
+bind-key -T codex-backslash Any send-keys
+bind-key -T codex-backslash '\' {
+  send-keys -H 5c
+  switch-client -T codex-double-backslash
+}
+bind-key -T codex-double-backslash Enter if-shell -F '#{==:#{pane_current_command},codex}' {
+  send-keys BSpace BSpace C-j
+} {
+  send-keys Enter
+}
+bind-key -T codex-double-backslash Any send-keys
+
 # -- custom variables ----------------------------------------------------------
 
 # to define a custom #{foo} variable, define a POSIX shell function between the
@@ -541,3 +565,6 @@ bind -n S-PageUp copy-mode -u
 # Mouse/trackpad scrolling. `prefix m` still toggles it off when you need to
 # select text with the terminal's own selection instead of tmux's.
 set -g mouse on
+
+# Open local HTML links in Chrome from Ghostty + Codex.
+source-file -q ~/.config/ghostty/codex-html.tmux
